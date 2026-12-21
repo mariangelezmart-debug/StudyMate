@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <title>StudyMate — Asistente Estudiantil</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body class="tema-negro">
+  <header class="header-minimal">
+    <div class="header-top">
+      <h1>StudyMate</h1>
+      <div class="header-acciones-min">
+        <button type="button" id="btn-instalar-app" class="btn-ok btn-small hidden" onclick="instalarAppStudyMate()">Descargar app</button>
+        <button type="button" id="btn-idioma-actual" class="lang-btn active" onclick="ciclarIdiomaRapido()">ES</button>
+        <select id="selector-mas-idiomas" aria-label="Idiomas" onchange="cambiarIdioma(this.value)">
+          <option value="es-ES">Español (ES)</option>
+          <option value="en-US">English (EN)</option>
+          <option value="de-DE">Deutsch (DE)</option>
+          <option value="zh-CN">中文 (ZH)</option>
+          <option value="pt-BR">Português (PT)</option>
+          <option value="fr-FR">Français (FR)</option>
+          <option value="it-IT">Italiano (IT)</option>
+          <option value="ja-JP">日本語 (JA)</option>
+          <option value="ko-KR">한국어 (KO)</option>
+          <option value="ru-RU">Русский (RU)</option>
+          <option value="ar-SA">العربية (AR)</option>
+        </select>
+
+        <span id="cuenta-estado-texto" class="hidden"></span>
+        <button type="button" id="btn-abrir-registro" class="btn-primary btn-small" onclick="abrirModalRegistro()">Registrarte</button>
+        <button type="button" id="btn-cerrar-sesion" class="btn-neutral btn-small hidden" onclick="cerrarSesionCuenta()">Cerrar sesión</button>
+
+        <button type="button" id="btn-menu-hamburguesa" class="btn-menu-tres-rayas" aria-expanded="false" aria-controls="menu-desplegable-app" onclick="alternarMenuPrincipal()">
+          <span class="rayas-icono" aria-hidden="true">☰</span>
+          <span class="texto-menu">Menú</span>
+        </button>
+      </div>
+    </div>
+
+    <nav id="menu-desplegable-app" class="menu-desplegable hidden" aria-label="Menú principal">
+      <button type="button" id="nav-horario" class="nav-item-menu active" onclick="seleccionarSeccionMenu('horario', this)">Horario</button>
+      <button type="button" id="nav-materias" class="nav-item-menu" onclick="seleccionarSeccionMenu('materias', this)">Materias</button>
+      <button type="button" id="nav-apuntador" class="nav-item-menu" onclick="seleccionarSeccionMenu('apuntador', this)">Apuntador Voz</button>
+      <button type="button" id="nav-chat" class="nav-item-menu" onclick="seleccionarSeccionMenu('chat', this)">Chat Texto</button>
+      <button type="button" id="nav-temas" class="nav-item-menu" onclick="seleccionarSeccionMenu('temas', this)">Arte y Temas</button>
+      <button type="button" id="btn-api-settings" class="nav-item-menu" onclick="abrirModalApi()">⚙ Claves IA</button>
+    </nav>
+  </header>
+
+  <div id="robot-widget" class="robot-box">
+    <div id="robot-avatar" class="robot-avatar">🤖</div>
+    <div class="robot-mensaje">
+      <strong id="robot-estado-titulo">Asistente listo</strong>
+      <p id="robot-texto">¡Listo para estudiar! Completa una tarea o ensaya tu exposición.</p>
+    </div>
+  </div>
+
+  <div id="modal-registro" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Acceso con Gmail</h3>
+        <button type="button" class="btn-close" onclick="cerrarModalRegistro()">&times;</button>
+      </div>
+
+      <div class="input-group">
+        <label for="auth-correo">Correo electrónico (Gmail)</label>
+        <input type="email" id="auth-correo" placeholder="tu@gmail.com" />
+      </div>
+
+      <div class="input-group">
+        <label for="auth-contra">Contraseña</label>
+        <input type="password" id="auth-contra" placeholder="Tu contraseña" />
+      </div>
+
+      <div class="modal-actions acciones-fila">
+        <button type="button" class="btn-primary-bw" onclick="iniciarSesionConCorreo()">Iniciar sesión</button>
+        <button type="button" class="btn-ok" onclick="registrarCuentaSimple()">Registrarte</button>
+      </div>
+
+      <div id="auth-mensaje" class="status-badge"></div>
+    </div>
+  </div>
+
+  <section id="sec-horario" class="panel">
+    <h3>Horario de Clases</h3>
+    <p class="prueba-banner">
+      Escribe directo en la cuadrícula, añade horas, rellena fin de semana o sube una foto de tu horario.
+    </p>
+
+    <div class="acciones-fila">
+      <input type="text" id="nueva-franja-hora" placeholder="Nueva hora (ej. 08:10 - 08:55)" class="input-inline" />
+      <button type="button" class="btn-primary" onclick="agregarFilaHora()">+ Añadir hora</button>
+      <label class="btn-secundario">
+        Tomar / subir foto del horario
+        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="procesarFotoHorario(event)" />
+      </label>
+      <button type="button" class="btn-ok" onclick="sincronizarHorarioAMaterias()">Pasar materias a mi lista</button>
+    </div>
+
+    <div id="cuadro-finde-trigger" class="cuadro-finde" onclick="abrirOpcionesFinDeSemana()">
+      <strong>+ Rellenar otros dos días (fin de semana)</strong>
+      <span>Toca aquí para elegir si quieres solo Sábado o ambos (Sábado y Domingo)</span>
+    </div>
+
+    <div id="opciones-finde-box" class="caja-aviso hidden">
+      <p><strong>¿Qué día quieres rellenar?</strong> Elige si deseas agregar solo Sábado o ambos (Sábado y Domingo):</p>
+      <div class="acciones-fila">
+        <button type="button" class="btn-primary" onclick="activarDiasFinDeSemana('sabado')">Solo Sábado</button>
+        <button type="button" class="btn-ok" onclick="activarDiasFinDeSemana('ambos')">Ambos (Sábado y Domingo)</button>
+        <button type="button" class="btn-neutral" onclick="cerrarOpcionesFinDeSemana()">Cancelar</button>
+      </div>
+    </div>
+
+    <div id="estado-ocr" class="status-badge"></div>
+
+    <div id="preview-foto-box" class="caja-aviso hidden">
+      <h4>Foto del horario:</h4>
+      <img id="img-horario-preview" alt="Vista previa del horario" class="img-horario" />
+      <label for="texto-ocr-horario">Texto detectado en la foto (puedes editarlo y aplicar):</label>
+      <textarea id="texto-ocr-horario" rows="4"></textarea>
+      <button type="button" class="btn-primary" onclick="aplicarTextoDetectadoAHorario()">Aplicar texto detectado a la tabla</button>
+    </div>
+
+    <div class="tabla-scroll">
+      <table class="horario-tabla">
+        <thead>
+          <tr id="encabezado-horario"></tr>
+        </thead>
+        <tbody id="cuerpo-horario"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="sec-materias" class="panel hidden">
+    <div class="materia-header">
+      <input type="text" id="nueva-materia" placeholder="Nueva materia (ej. Inglés)" />
+      <button type="button" class="btn-primary" onclick="agregarMateria()">+ Agregar</button>
+    </div>
+    <div id="contenedor-materias"></div>
+
+    <div id="modal-tarea" class="modal hidden">
+      <div class="modal-content">
+        <button type="button" class="close" onclick="cerrarModal()">&times;</button>
+        <h3 id="modal-titulo">Tarea</h3>
+
+        <label for="input-consigna">Contenido, tema o pregunta de la tarea:</label>
+        <textarea id="input-consigna" rows="3" placeholder="Ej. todo lo relacionado al verbo to be o resuelve 2x + 4 = 10..."></textarea>
+
+        <div class="acciones-fila">
+          <button type="button" class="btn-primary" onclick="iaResolverYpreguntarPDF()">Resolver tarea</button>
+          <label class="btn-secundario">
+            Retomar desde PDF
+            <input type="file" accept="application/pdf" class="hidden" onchange="retomarDesdePDF(event)" />
+          </label>
+        </div>
+
+        <div id="respuesta-ia-box" class="caja-aviso hidden">
+          <h4>Solución y explicación buscada por la IA:</h4>
+          <textarea id="texto-resolucion-ia" rows="7"></textarea>
+        </div>
+
+        <div id="pregunta-pdf-box" class="caja-aviso hidden">
+          <p id="texto-pregunta-ia"></p>
+          <div class="acciones-fila">
+            <button type="button" class="btn-ok" onclick="generarResumenPDF()">Sí, haz el PDF resumen y guárdalo</button>
+            <button type="button" class="btn-neutral" onclick="rechazarPDF()">Solo guardar resolución</button>
+          </div>
+        </div>
+
+        <div id="resultado-tarea" class="hidden">
+          <label for="texto-pdf">Resumen guardado para ti y para retomar luego con la IA:</label>
+          <textarea id="texto-pdf" rows="6"></textarea>
+
+          <h4>Videos de apoyo (opcionales):</h4>
+          <div id="lista-videos" class="videos-box"></div>
+
+          <button type="button" id="btn-descargar-pdf" class="btn-download" onclick="descargarPDF()">
+            Descargar PDF Resumen
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-apuntador" class="panel hidden">
+    <h3>Modo Apuntador y Consulta por Voz</h3>
+    <p id="info-prueba" class="prueba-banner"></p>
+
+    <textarea id="guion-expo" rows="5" placeholder="Pega aquí tu guion (ej. exposición de fotosíntesis o argumentos de debate)..."></textarea>
+
+    <div class="acciones-fila">
+      <button type="button" class="btn-primary" onclick="iniciarSesionVoz()">Iniciar sesión (5 min)</button>
+      <button type="button" class="btn-danger" onclick="detenerSesionVoz()">Detener</button>
+    </div>
+
+    <p id="estado-voz" class="status-badge">Estado: En espera</p>
+
+    <div id="planes-box" class="planes-card hidden">
+      <h4>Ya usaste tus 3 sesiones gratis de 5 min por hoy</h4>
+      <p>Vuelven mañana automáticamente, o paga por <strong>Binance Pay</strong> o <strong>Pago Móvil</strong> para activar un plan sin tope diario de 3:</p>
+      <div class="planes-grid">
+        <div class="plan-item">
+          <strong>1 Mes (sin tope diario)</strong>
+          <span>$2.00</span>
+          <button type="button" class="btn-ok" onclick="seleccionarMetodoPago('1 Mes')">Elegir 1 mes ($2.00)</button>
+        </div>
+        <div class="plan-item">
+          <strong>3 Meses (sin tope diario)</strong>
+          <span>$5.00</span>
+          <button type="button" class="btn-ok" onclick="seleccionarMetodoPago('3 Meses')">Elegir 3 meses ($5.00)</button>
+        </div>
+      </div>
+
+      <div id="detalle-pago-box" class="caja-aviso hidden">
+        <p id="resumen-plan-elegido"><strong>Plan seleccionado:</strong> —</p>
+        <div class="acciones-fila">
+          <button type="button" class="btn-primary btn-small" onclick="mostrarDatosMetodo('binance')">Binance Pay</button>
+          <button type="button" class="btn-secundario btn-small" onclick="mostrarDatosMetodo('pagomovil')">Pago Móvil</button>
+        </div>
+        <div id="datos-metodo-pago" class="prueba-banner"></div>
+        <div class="acciones-fila">
+          <input type="text" id="referencia-pago" placeholder="N° de referencia o ID de orden" class="input-inline" />
+          <button type="button" id="btn-confirmar-pago" class="btn-ok btn-small" onclick="confirmarPagoManual()">Confirmar pago</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-chat" class="panel hidden">
+    <div class="chat-header-bar">
+      <h3>Chat de Estudio</h3>
+      <div class="acciones-fila">
+        <button type="button" id="btn-historial-chats" class="btn-secundario btn-small" onclick="alternarListaHistorialChats()" aria-expanded="false">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>Chats</span>
+        </button>
+        <button type="button" id="btn-nuevo-chat" class="btn-secundario btn-small chat-btn-nuevo" onclick="crearNuevoChat()">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 5v14"></path>
+            <path d="M5 12h14"></path>
+          </svg>
+          <span>Nuevo chat</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="panel-historial-chats" class="historial-chats-desplegable hidden" aria-label="Chats guardados">
+      <div id="chat-tabs-lista" class="chat-tabs-lista"></div>
+    </div>
+
+    <div class="chat-main-col">
+      <div id="chat-box" class="chat-box"></div>
+      <div class="chat-input">
+        <input type="text" id="user-msg" placeholder="Escribe tu mensaje..." onkeypress="if(event.key==='Enter') enviarChat()" />
+        <button type="button" class="btn-primary chat-btn-enviar" onclick="enviarChat()">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M22 2L11 13"></path>
+            <path d="M22 2l-7 20-4-9-9-4 20-7z"></path>
+          </svg>
+          <span>Enviar</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-temas" class="panel hidden">
+    <div class="arte-header">
+      <div class="arte-titulo-grupo">
+        <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+        </svg>
+        <h3>Arte, Colores y Acompañante</h3>
+      </div>
+    </div>
+
+    <p class="prueba-banner">
+      Temas base en blanco y negro libres. El pack de 5 colores y personajes extra se desbloquea por <strong>$1.00</strong> solo si decides activarlo.
+    </p>
+
+    <div class="arte-bloque">
+      <h4>Temas Gratis (Blanco y Negro)</h4>
+      <div class="acciones-fila">
+        <button type="button" class="btn-primary" onclick="aplicarTema('tema-negro')">Negro (Oscuro)</button>
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-blanco')">Blanco (Claro)</button>
+      </div>
+    </div>
+
+    <div class="arte-bloque">
+      <div class="arte-fila-encabezado">
+        <h4>Colores Extra y Personajes (Pack $1.00)</h4>
+        <span class="arte-badge">5 colores por $1.00</span>
+      </div>
+
+      <div id="pack-colores-lock" class="caja-aviso">
+        <p>Activa el pack de 5 colores y personajes extra (Niño / Niña) por $1.00 cuando quieras.</p>
+        <button type="button" class="btn-ok" onclick="desbloquearColores()">Activar Pack por $1.00</button>
+      </div>
+
+      <div id="selector-colores-pago" class="acciones-fila hidden">
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-azul')">Azul Noche</button>
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-verde')">Verde Estudio</button>
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-morado')">Morado</button>
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-ambar')">Ámbar</button>
+        <button type="button" class="btn-secundario" onclick="aplicarTema('tema-coral')">Coral</button>
+      </div>
+
+      <div class="arte-opciones-grid" id="arte-personajes">
+        <button type="button" class="arte-opcion active" data-personaje="robot" onclick="seleccionarPersonajeArte('robot')">
+          <span>Robot</span>
+        </button>
+        <button type="button" class="arte-opcion" data-personaje="nino" onclick="seleccionarPersonajeArte('nino')">
+          <span>Niño</span>
+        </button>
+        <button type="button" class="arte-opcion" data-personaje="nina" onclick="seleccionarPersonajeArte('nina')">
+          <span>Niña</span>
+        </button>
+      </div>
+      <p id="arte-estado-pack" class="arte-nota"></p>
+    </div>
+
+    <hr />
+    <h4>Modo App Instalada en Teléfono</h4>
+    <p id="estado-instalacion" class="status-badge"></p>
+    <button type="button" class="btn-secundario" onclick="alternarSimulacionTelefono()">
+      Probar vista como instalada en teléfono
+    </button>
+  </section>
+
+  <div id="api-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Configuración de IA (Gratis)</h3>
+        <button type="button" id="close-api-modal" class="btn-close" onclick="cerrarModalApi()">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Tus claves se guardan solo en tu navegador. Si una llega a su límite, la app pasa automáticamente a la siguiente.
+      </p>
+      <div class="input-group">
+        <label for="key-gemini">1. Google Gemini API Key (Principal)</label>
+        <input type="password" id="key-gemini" placeholder="Pega tu clave de AI Studio...">
+      </div>
+      <div class="input-group">
+        <label for="key-groq">2. Mistral API Key (Respaldo rápido)</label>
+        <input type="password" id="key-groq" placeholder="Pega tu clave de Mistral...">
+      </div>
+      <div class="input-group">
+        <label for="key-openrouter">3. OpenRouter API Key (Respaldo extra)</label>
+        <input type="password" id="key-openrouter" placeholder="sk-or-...">
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="save-api-keys" class="btn-primary-bw" onclick="guardarApiKeys()">Guardar claves</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
